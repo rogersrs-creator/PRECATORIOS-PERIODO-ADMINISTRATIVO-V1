@@ -13,20 +13,28 @@ Formato esperado (uma informação por linha, a ordem não importa):
 """
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from datetime import date
 
-from fontes import para_numero
+from valores import para_valor
 
 RE_DATA = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
-RE_VALOR = re.compile(r"-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+,\d{2}|-?\d+(?:\.\d+)?")
+# O número inteiro, com ou sem centavos, "R$" e milhar separado por espaço; quem interpreta é para_valor.
+RE_VALOR = re.compile(r"(?<![\d.,])(?:-?R\$\s*)?-?(?:\d{1,3}(?:[ \xa0]\d{3})+(?!\d)(?:,\d+)?|\d[\d.,]*)", re.IGNORECASE)
 CAMPOS = {"principal": "Valor Principal", "juros": "Valor Juros", "selic": "Valor Selic"}
 
 
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode()
     return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def _valores_da_linha(txt: str) -> list[str]:
+    """Números da linha que podem ser valores em R$ (percentuais, como "1%", não são)."""
+    return [m.group(0).rstrip(".,") for m in RE_VALOR.finditer(txt)
+            if not txt[m.end():].lstrip().startswith("%")]
 
 
 def obs_juros_do_texto(txt: str) -> str | None:
@@ -64,11 +72,18 @@ def importar_dados(texto: str) -> dict:
         resto = linha[len(CAMPOS[campo]):]
         m_data = RE_DATA.search(resto)
         antes_data = resto[:m_data.start()] if m_data else resto
-        m_val = RE_VALOR.search(antes_data)
-        if not m_val:
+        valores = _valores_da_linha(antes_data)
+        if not valores:
             out["erros"].append(f"Não achei o valor na linha: “{linha}”")
             continue
-        valor = para_numero(m_val.group(0))
+        valor = para_valor(valores[0])
+        if math.isnan(valor):
+            out["erros"].append(f"Valor “{valores[0]}” não reconhecido na linha: “{linha}”. "
+                                "Escreva como no exemplo: 150.000,00.")
+            continue
+        if len(valores) > 1:
+            out["avisos"].append(f"Há mais de um número na linha “{linha}”: foi usado o primeiro ({brl(valor)}). "
+                                 "Confira.")
         out[campo] = (out[campo] or 0.0) + valor
         contagem[campo] += 1
         if m_data:
@@ -80,10 +95,11 @@ def importar_dados(texto: str) -> dict:
         else:
             out["avisos"].append(f"Linha sem data-base: “{linha}”")
 
+    ilegivel = bool(out["erros"])   # o motivo já foi dito: não repetir como "não encontrei"
     for k, n in contagem.items():
         if n > 1:
             out["avisos"].append(f"{CAMPOS[k]} aparece em {n} linhas: os valores foram somados.")
-    if out["principal"] is None:
+    if out["principal"] is None and not ilegivel:
         out["erros"].append("Não encontrei a linha “Valor Principal … Data Base …”.")
     if len(datas) > 1:
         out["erros"].append("As datas-base são diferentes: " +
@@ -91,7 +107,7 @@ def importar_dados(texto: str) -> dict:
                             ". Confira o texto; o app usa uma única data-base.")
     elif datas:
         out["data_base"] = datas.pop()
-    else:
+    elif not ilegivel:
         out["erros"].append("Não encontrei a data-base (Data Base dd/mm/aaaa).")
     if obs_txt is None:
         out["avisos"].append("Não encontrei a linha “Juros de mora fixados na sentença: …”. Escolha a OBS-JUROS.")
