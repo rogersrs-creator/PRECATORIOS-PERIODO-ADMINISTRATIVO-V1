@@ -49,6 +49,17 @@ O app preenche o formulário para conferência. Linhas "Valor Juros" também sã
 (com aviso); datas-base diferentes impedem a importação; texto de juros de mora fora das quatro regras deixa a
 OBS-JUROS em branco e avisa. Em proposta até 2026, um "Valor Selic" colado é somado aos juros, com aviso.
 
+### Leitura dos valores em R$
+
+Vale para os campos digitados e para o texto colado (`valores.py`, igual ao do app V5):
+
+- `150.000`, `150000`, `150.000,00` e `R$ 150.000` são cento e cinquenta mil; `1.234.567` é um milhão e pouco.
+- `871,04` e `871.04` são oitocentos e setenta e um reais e quatro centavos.
+- `150,000` pode ser 150 ou 150 mil: o app não adivinha e pede a correção. O mesmo vale para `1.23.456`.
+
+A leitura dos **índices** (`fontes.para_numero`) é outra e não segue essas regras: num índice, `1.007` é decimal.
+Para conferir depois de uma mudança: `python conferencia_valores.py`.
+
 ### Tributário (União) · v12–v13
 
 Regra deduzida dos 7 casos tributários homologados (T01–T07, propostas 2023 a 2027, em
@@ -120,6 +131,8 @@ cuja origem não foi identificada (a razão entre números-índice do IBGE foi t
 ```
 app.py              tela (cálculo e conferência)
 importacao.py       leitura dos dados colados da tela do sistema
+valores.py          leitura dos valores em R$ digitados ou colados
+conferencia_valores.py  confere a leitura dos valores
 conferencia.py      refaz os casos certificados (também roda pela linha de comando)
 fontes.py           leitura das bases (Google Sheets ou CSV local), adaptado do V6
 relatorio.py        memória mês a mês e Excel

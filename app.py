@@ -12,13 +12,14 @@ import pandas as pd
 import streamlit as st
 
 import config
-from fontes import carregar_todas, para_numero
+from fontes import carregar_todas
 from motores import ESFERAS, NATUREZAS, Bases, Entrada, calcular, data_final, regra_para
 from motores.base import rotulo
 from motores.nacional.uniao import OBS_JUROS
 from motores.tributario import OBS_TRIBUTARIO
 from importacao import brl as fmt_imp, importar_dados
 from relatorio import brl, gerar_excel, tabela
+from valores import para_valor
 
 st.set_page_config(page_title="Período administrativo", page_icon="📅", layout="wide")
 
@@ -201,18 +202,18 @@ with st.form("form_calculo"):
 
 if enviar:
     erros = []
-    principal = para_numero(principal_txt)
-    juros = para_numero(juros_txt) if juros_txt.strip() else 0.0
+    principal = para_valor(principal_txt)
+    juros = para_valor(juros_txt) if juros_txt.strip() else 0.0
     if not principal_txt.strip() or pd.isna(principal) or principal < 0:
-        erros.append("Informe um **valor principal** válido (ex.: 871,04; use 0,00 se não houver).")
+        erros.append("Informe um **valor principal** válido (ex.: 150.000,00; use 0,00 se não houver).")
     if pd.isna(juros) or juros < 0:
-        erros.append("Informe um valor de **juros** válido (use 0,00 se não houver).")
+        erros.append("Informe um valor de **juros** válido (ex.: 1.234,56; use 0,00 se não houver).")
     if not selic_txt.strip():
         if selic_obrigatorio:
             erros.append("O campo **Selic** é obrigatório nesta proposta (informe 0,00 se não houver).")
         selic = 0.0
     else:
-        selic = para_numero(selic_txt)
+        selic = para_valor(selic_txt)
         if pd.isna(selic) or selic < 0:
             erros.append("Informe um valor de **Selic** válido (ex.: 1.234,56).")
     if data_base is None:
